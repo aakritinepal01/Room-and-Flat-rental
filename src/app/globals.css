@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  /* Primary brand color: #C85A32 (warm orange-red) */
+  --brown-primary: #c85a32;
+  --brown-dark: #2c1a10;
+  --brown-mid: #e07a56;
+  --brown-tan: #f0c4a8;
+  --brown-cream: #fff8f4;
+  --warm-white: #ffffff;
+  --brown-amber: #e08030;
+  --brown-text: #1a0f08;
+  --brown-muted: #8c6655;
+  --brown-error: #b3261e;
+  --brown-success: #3f7d4e;
+  --brown-primary-rgb: 200 90 50;
+  --brown-dark-rgb: 44 26 16;
+  --brown-mid-rgb: 224 122 86;
+  --brown-tan-rgb: 240 196 168;
+  --brown-cream-rgb: 255 248 244;
+  --warm-white-rgb: 255 255 255;
+  --brown-amber-rgb: 224 128 48;
+  --brown-text-rgb: 26 15 8;
+  --brown-muted-rgb: 140 102 85;
+  --brown-error-rgb: 179 38 30;
+  --brown-success-rgb: 63 125 78;
+}
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
+}
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: var(--brown-cream);
+  color: var(--brown-text);
+  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}
+/* Hide navbar/footer on auth pages */
+body[data-auth="true"] header,
+body[data-auth="true"] footer {
+  display: none;
+}
+body[data-auth="true"] main {
+  flex: unset;
+}
+::selection {
+  background: var(--brown-tan);
+  color: var(--brown-dark);
+}
+@layer components {
+  .nav-link {
+    @apply inline-flex min-h-10 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-brown-dark transition hover:bg-brown-tan/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brown-mid;
+  }
+  .dropdown-item {
+    @apply flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-brown-dark transition hover:bg-brown-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-brown-mid;
+  }
+  .footer-link {
+    @apply transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brown-tan;
+  }
+  .eyebrow {
+    @apply text-xs font-bold uppercase tracking-[0.18em] text-brown-primary;
+  }
+  .section-title {
+    @apply mt-2 font-serif text-3xl font-semibold tracking-tight text-brown-dark sm:text-4xl;
+  }
+}

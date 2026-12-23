@@ -1,0 +1,426 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  RENTER
+  LANDLORD
+  ADMIN
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RoomType {
+  SINGLE
+  DOUBLE
+  FLAT
+  SHARED_FLAT
+}
+
+enum PriceUnit {
+  DAY
+  WEEK
+  MONTH
+}
+
+enum ListingStatus {
+  ACTIVE
+  HIDDEN
+  REMOVED
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  PAID
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentProvider {
+  ESEWA
+  KHALTI
+  MOCK
+}
+
+enum PaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum RoommateRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         Role     @default(RENTER)
+  avatarUrl    String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  landlordProfile          LandlordProfile?
+  reviewedLandlordProfiles LandlordProfile[] @relation("LandlordProfileReviewer")
+  listings                 Listing[]         @relation("LandlordListings")
+  bookings                 Booking[]         @relation("RenterBookings")
+  conversationsAsRenter    Conversation[]    @relation("ConversationRenter")
+  conversationsAsLandlord  Conversation[]    @relation("ConversationLandlord")
+  messages                 Message[]         @relation("MessageSender")
+  reviews                  Review[]          @relation("RenterReviews")
+  reviewsAsLandlord        Review[]          @relation("LandlordReviews")
+  favorites                Favorite[]
+  reports                  Report[]          @relation("ReportReporter")
+  resolvedReports          Report[]          @relation("ReportResolver")
+  notifications            Notification[]
+  roommateProfile          RoommateProfile?
+  roommateRequestsSent     RoommateRequest[] @relation("RoommateRequestFrom")
+  roommateRequestsReceived RoommateRequest[] @relation("RoommateRequestTo")
+  expensesCreated          SharedExpense[]   @relation("ExpenseCreator")
+  expensesPaid             SharedExpense[]   @relation("ExpensePayer")
+  expenseSplits            ExpenseSplit[]
+
+  @@index([role, isActive])
+}
+
+model LandlordProfile {
+  id              String         @id @default(cuid())
+  userId          String         @unique
+  citizenshipNo   String?
+  documentUrl     String?
+  status          ApprovalStatus @default(PENDING)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("LandlordProfileReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model Listing {
+  id            String        @id @default(cuid())
+  landlordId    String
+  title         String
+  description   String
+  city          String
+  address       String
+  latitude      Float
+  longitude     Float
+  price         Int
+  priceUnit     PriceUnit
+  roomType      RoomType
+  amenities     String[]
+  images        String[]
+  depositAmount Int?
+  maxGuests     Int?
+  isShared      Boolean       @default(false)
+  status        ListingStatus @default(ACTIVE)
+  avgRating     Float         @default(0)
+  reviewCount   Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  landlord         User              @relation("LandlordListings", fields: [landlordId], references: [id], onDelete: Cascade)
+  rooms            Room[]
+  bookings         Booking[]
+  conversations    Conversation[]
+  reviews          Review[]
+  favorites        Favorite[]
+  reports          Report[]
+  roommateRequests RoommateRequest[]
+  sharedExpenses   SharedExpense[]
+
+  @@index([city])
+  @@index([price])
+  @@index([roomType])
+  @@index([status])
+  @@index([landlordId, status])
+}
+
+model Room {
+  id          String   @id @default(cuid())
+  listingId   String
+  name        String
+  price       Int
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  listing  Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([listingId, isAvailable])
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  listingId     String
+  roomId        String?
+  renterId      String
+  startDate     DateTime
+  endDate       DateTime
+  priceUnit     PriceUnit
+  totalAmount   Int
+  depositAmount Int
+  status        BookingStatus @default(PENDING)
+  note          String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  listing   Listing    @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  room      Room?      @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  renter    User       @relation("RenterBookings", fields: [renterId], references: [id], onDelete: Cascade)
+  agreement Agreement?
+  payments  Payment[]
+  review    Review?
+
+  @@index([listingId, startDate, endDate])
+  @@index([renterId])
+  @@index([roomId, startDate, endDate])
+  @@index([status, startDate, endDate])
+}
+
+model Agreement {
+  id                 String    @id @default(cuid())
+  bookingId          String    @unique
+  terms              Json
+  renterAcceptedAt   DateTime?
+  landlordAcceptedAt DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id          String          @id @default(cuid())
+  bookingId   String
+  provider    PaymentProvider
+  status      PaymentStatus   @default(INITIATED)
+  amount      Int
+  providerRef String?
+  rawResponse Json?
+  paidAt      DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, status])
+  @@index([provider, providerRef])
+}
+
+model Conversation {
+  id         String   @id @default(cuid())
+  listingId  String
+  renterId   String
+  landlordId String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  listing  Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  renter   User      @relation("ConversationRenter", fields: [renterId], references: [id], onDelete: Cascade)
+  landlord User      @relation("ConversationLandlord", fields: [landlordId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([listingId, renterId])
+  @@index([landlordId])
+}
+
+model Message {
+  id             String    @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([senderId, readAt])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  bookingId  String   @unique
+  listingId  String
+  renterId   String
+  landlordId String
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  listing  Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  renter   User    @relation("RenterReviews", fields: [renterId], references: [id], onDelete: Cascade)
+  landlord User    @relation("LandlordReviews", fields: [landlordId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, createdAt])
+  @@index([landlordId, createdAt])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  listingId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+  @@index([listingId])
+}
+
+model Report {
+  id           String       @id @default(cuid())
+  listingId    String
+  reporterId   String
+  reason       String
+  details      String?
+  status       ReportStatus @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  listing    Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporter   User    @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy User?   @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([listingId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
+
+model RoommateProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  answers   Json
+  bio       String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([isActive, createdAt])
+}
+
+model RoommateRequest {
+  id         String                @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  listingId  String?
+  status     RoommateRequestStatus @default(PENDING)
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+
+  fromUser  User               @relation("RoommateRequestFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser    User               @relation("RoommateRequestTo", fields: [toUserId], references: [id], onDelete: Cascade)
+  listing   Listing?           @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  agreement RoommateAgreement?
+
+  @@unique([fromUserId, toUserId])
+  @@index([toUserId, status])
+  @@index([listingId])
+}
+
+model RoommateAgreement {
+  id               String    @id @default(cuid())
+  requestId        String    @unique
+  rules            Json
+  rentSplit        Json
+  acceptedByFromAt DateTime?
+  acceptedByToAt   DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  request RoommateRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+model SharedExpense {
+  id          String   @id @default(cuid())
+  listingId   String?
+  createdById String
+  paidById    String
+  title       String
+  amount      Int
+  expenseDate DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  listing   Listing?       @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  createdBy User           @relation("ExpenseCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  paidBy    User           @relation("ExpensePayer", fields: [paidById], references: [id], onDelete: Cascade)
+  splits    ExpenseSplit[]
+
+  @@index([listingId, expenseDate])
+  @@index([createdById, expenseDate])
+}
+
+model ExpenseSplit {
+  id          String    @id @default(cuid())
+  expenseId   String
+  userId      String
+  shareAmount Int
+  isSettled   Boolean   @default(false)
+  settledAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  expense SharedExpense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, userId])
+  @@index([userId, isSettled])
+}
