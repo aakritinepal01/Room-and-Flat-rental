@@ -100,6 +100,3 @@ src/
 
 ---
 
-## Environment Variables
-
-Never commit `.env` — it is listed in `.gitignore`. Use `.env.example` as a template and share it with teammates so they know which variables to set.
